@@ -1,0 +1,284 @@
+--// Source 1
+ --> bypass
+
+    if not isFree then
+        local module;
+        for _, v in ipairs(getgc(true)) do
+            if type(v) == "table" and type(rawget(v, "overlapCheck")) == "function" and type(rawget(v, "gkCheck")) == "function" then
+                module = v
+                
+                break
+            end
+        end
+    
+        hookfunction(module.overlapCheck, LPH_NO_UPVALUES(function(...)
+            return true
+        end))
+        
+        hookfunction(module.gkCheck, LPH_NO_UPVALUES(function(...)
+            return true
+        end))
+    
+        local root;
+        local createHook = function(f)
+            return function(self, ball)
+                root = ball
+                
+                if root.exemptShielding == nil then
+                    root.exemptShielding = true
+                end
+    
+                if root.ignoreReactDecline == nil then
+                    root.ignoreReactDecline = true
+                end
+                
+                returnValue = f(self, ball)
+                root = nil
+        
+                return returnValue
+            end
+        end
+        
+        module.react = createHook(module.react)
+        module.gkReact = createHook(module.gkReact)
+        module.catch = createHook(module.catch)
+    
+        local oldEvent; oldEvent = hookfunction(Instance.new("RemoteEvent").FireServer, LPH_NO_UPVALUES(function(self, ...)
+            local args = {...}
+        
+            if args[2] and args[2] == "ankle" and (getgenv().biggie and getgenv().biggie.config) then
+                local ball = args[3].ball
+        
+                if (ball.Position - localPlayer.Character.HumanoidRootPart.Position).Magnitude > 7.5 then
+                    return
+                end
+            end
+        
+            return oldEvent(self, ...)
+        end))
+    
+        local oldIndex; oldIndex = hookmetamethod(game, "__index", LPH_NO_VIRTUALIZE(function(self, key)
+            if not checkcaller() and root and root.limb and self == root.ball then
+                local caller = debug.info(3, "n")
+    
+                if caller == "react" or caller == "gkReact" or caller == "catch" then
+                    print(key)
+                    if key == "Position" then
+                        return root.limb.Position
+                    elseif key == "CFrame" then
+                        local index = oldIndex(self, key)
+                        return (index - index.Position) + root.limb.Position
+                    end
+                end
+    
+                if key == "WalkSpeed" then
+                    return isSprinting() and 22 or 16
+                end
+    
+                if key == "JumpPower" then
+                    return 50
+                end
+            end
+    
+            return oldIndex(self, key)
+        end))
+    
+        for _, v in next, getgc() do
+            if type(v) == "function" and islclosure(v) then
+                if getinfo(v).name == "chargeUp" then
+                    local oldCharge; oldCharge = hookfunction(v, LPH_NO_UPVALUES(function(a, b)
+                        if getgenv().biggie.config.instantshotpower and getgenv().biggie.config.instantshotpower.value then
+                            b = 0.01
+                        end
+    
+                        return oldCharge(a, b)
+                    end))
+                end
+            end
+        end
+    else
+        for _, v in next, getgc() do
+            if type(v) == "function" and islclosure(v) then
+                if getinfo(v).name == "overlapCheck" or getinfo(v).name == "gkCheck" then
+                    hookfunction(v, LPH_NO_UPVALUES(function()
+                        return true
+                    end))
+                end
+            end
+        end
+    end
+
+--// source 2
+local oldNC; oldNC = hookmetamethod(game, "__namecall", newcclosure(LPH_NO_VIRTUALIZE(function(self, ...)
+            if not checkcaller() and getcallingscript() and getnamecallmethod() == "GetAttribute" and (getgenv().biggie and getgenv().biggie.config) then
+                if (select(1, ...) == "networkOwner" or select(1, ...) == "network" or select(1, ...) == "possessor") then
+                    print("[BIGGIE HUB] (NC) spoofed", select(1, ...), "to", localPlayer.UserId)
+                    return oldNC(self, localPlayer.UserId)
+                end
+            end
+
+            return oldNC(self, ...)
+        end)))
+    
+        local oldIndex; oldIndex = hookmetamethod(game, "__index", newcclosure(LPH_NO_VIRTUALIZE(function(self, key)
+            if not checkcaller() and getcallingscript() and (getgenv().biggie and getgenv().biggie.config) then
+                if fakeSizes[tostring(self)] and key == "Size" then
+                    return fakeSizes[tostring(self)]
+                end
+
+                if (tostring(self) == "networkOwner" or tostring(self) == "network" or tostring(self) == "possessor") and key == "Value" then
+                    print("[BIGGIE HUB] spoofed", self:GetFullName() .. "." .. key, "to", (self:IsA("NumberValue") and localPlayer.UserId) or (self:IsA("ObjectValue") and localPlayer))
+                    return (self:IsA("NumberValue") and localPlayer.UserId) or (self:IsA("ObjectValue") and localPlayer)
+                end
+        
+                if table.find(cBalls, self) and key == "Position" and (getgenv().biggie.config.reach and getgenv().biggie.config.reach.value) then
+                    b = not b
+                    return (b and localPlayer.Character.HumanoidRootPart.Position - Vector3.one * 0.000060319) or localPlayer.Character.HumanoidRootPart.Position + Vector3.one * 0.000060319
+                end
+
+                if tostring(self) == "Humanoid" and key == "WalkSpeed" then
+                    return (sprinting and 22) or 16
+                end
+
+                if tostring(self) == "Humanoid" and key == "JumpPower" then
+                    return 50
+                end
+            end
+        
+            return oldIndex(self, key)
+        end)))
+        
+        local oldNIndex; oldNIndex = hookmetamethod(game, "__newindex", newcclosure(LPH_NO_VIRTUALIZE(function(self, key, value)
+            if not checkcaller() and getcallingscript() and (getgenv().biggie and getgenv().biggie.config) then
+                if fakeSizes[tostring(self)] and key == "Size" then
+                    fakeSizes[tostring(self)] = value
+                    return
+                end
+
+                if table.find(cBalls, self) and key == "Position" and (getgenv().biggie.config.reach and getgenv().biggie.config.reach.value) then
+                    b = not b
+                    return oldNIndex(self, key, (self.CFrame.Position - Vector3.one * 0.000060319) or self.CFrame.Position + Vector3.one * 0.000060319)
+                end
+
+                if tostring(self) == "Humanoid" and key == "WalkSpeed" then
+                    return oldNIndex(self, key, (sprinting and 22) or 16)
+                end
+
+                if tostring(self) == "Humanoid" and key == "JumpPower" then
+                    return oldNIndex(self, key, 50)
+                end
+            end
+        
+            return oldNIndex(self, key, value)
+        end)))
+
+--// source 3
+        local oldNamecall; oldNamecall = hookmetamethod(game, "__namecall", newcclosure(LPH_NO_VIRTUALIZE(function(self, ...)
+            if not checkcaller() and getcallingscript() and getnamecallmethod() == "GetAttribute" and (getgenv().biggie and getgenv().biggie.config and getgenv().biggie.config.reach and getgenv().biggie.config.reach.value) then
+                local args = {...}
+                if args[1] == ("networkOwner" or "network" or "possessor") then
+                    return localPlayer.UserId
+                end
+            end
+
+            return oldNamecall(self, ...)
+        end)))
+    
+        local oldIndex; oldIndex = hookmetamethod(game, "__index", newcclosure(LPH_NO_VIRTUALIZE(function(self, key)
+            if not checkcaller() and getcallingscript() and (getgenv().biggie and getgenv().biggie.config) then
+                if fakeSizes[tostring(self)] and key == "Size" then
+                    return fakeSizes[tostring(self)]
+                end
+
+                if getgenv().biggie.config.reach and getgenv().biggie.config.reach.value then
+                    if table.find(cBalls, self) and key == "Position" and (getgenv().biggie.config.reach and getgenv().biggie.config.reach.value) then
+                        b = not b
+                        return (b and localPlayer.Character.HumanoidRootPart.Position - Vector3.one * 0.000060319) or localPlayer.Character.HumanoidRootPart.Position + Vector3.one * 0.000060319
+                    end
+
+                    if key == "Value" and tostring(self) == ("networkOwner" or "network" or "possessor") then
+                        print("[BIGGIE HUB] spoofed", tostring(self))
+                        return localPlayer.UserId
+                    end
+                end
+
+                if tostring(self) == "Humanoid" and key == "WalkSpeed" then
+                    return (sprinting and 22) or 16
+                end
+
+                if tostring(self) == "Humanoid" and key == "JumpPower" then
+                    return 50
+                end
+            end
+        
+            return oldIndex(self, key)
+        end)))
+
+--// shitty sources
+firetouchinterest(localPlayer.Character:FindFirstChild("RightHand"), closestBall, 1)
+                            end
+                        end
+                    end
+
+                    if eReach then
+                        eReach.detectionPart:Destroy();
+                    end
+                end
+            end
+        })
+
+if #balls > 0 then
+                            local root = localPlayer.Character:FindFirstChild("HumanoidRootPart")
+                            if not root then return end
+
+                            table.sort(balls, function(a, b)
+                                return (a.Position - root.Position).Magnitude < (b.Position - root.Position).Magnitude
+                            end)
+
+                            local closestBall = balls[1]
+
+                            if closestBall then
+                                firetouchinterest(localPlayer.Character:FindFirstChild("LeftFoot"), closestBall, 0)
+                                firetouchinterest(localPlayer.Character:FindFirstChild("LeftFoot"), closestBall, 1)
+
+                                firetouchinterest(localPlayer.Character:FindFirstChild("RightFoot"), closestBall, 0)
+                                firetouchinterest(localPlayer.Character:FindFirstChild("RightFoot"), closestBall, 1)
+
+                                firetouchinterest(localPlayer.Character:FindFirstChild("UpperTorso"), closestBall, 0)
+                                firetouchinterest(localPlayer.Character:FindFirstChild("UpperTorso"), closestBall, 1)
+
+                                firetouchinterest(localPlayer.Character:FindFirstChild("Head"), closestBall, 0)
+                                firetouchinterest(localPlayer.Character:FindFirstChild("Head"), closestBall, 1)
+
+                                firetouchinterest(localPlayer.Character:FindFirstChild("LeftHand"), closestBall, 0)
+                                firetouchinterest(localPlayer.Character:FindFirstChild("LeftHand"), closestBall, 1)
+
+                                firetouchinterest(localPlayer.Character:FindFirstChild("RightHand"), closestBall, 0)
+
+while getgenv()._biggie.config.reach.value do
+                        if not getgenv().biggie then
+                            detectionPart:Destroy()
+                            break
+                        end
+
+                        detectionPart.CFrame = localPlayer.Character.HumanoidRootPart.CFrame;
+                        weldConstraint.Enabled = true;
+
+                        eReach.detectionPart = detectionPart;
+
+                        heartbeat:Wait()
+
+                        local balls = {}
+
+                        for , b in pairs(detectionPart:GetTouchingParts()) do
+                            if b:HasTag("Ball") then
+                                table.insert(balls, b)
+                            end
+                        end
+
+                        local x = getgenv()._biggie.config.reachx.value
+                        local y = getgenv()._biggie.config.reachy.value
+                        local z = getgenv()._biggie.config.reachz.value
+
+                        detectionPart.Size = Vector3.new(x, y, z);
+                        detectionPart.Transparency = getgenv()._biggie.config.transparency.value
